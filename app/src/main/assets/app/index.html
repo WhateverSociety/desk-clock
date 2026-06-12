@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Desk Clock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+/* RESET */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* THEME TOKENS */
+:root{
+  --digit:#E8A030;--glow:rgba(232,160,48,.50);--glow2:rgba(232,160,48,.30);
+  --text:rgba(232,160,48,.28);
+  --ct1:#242220;--ct2:#1C1A17;--cb1:#1A1815;--cb2:#0E0D0A;
+  --ring:rgba(232,160,48,.28);--btn:rgba(232,160,48,.14);
+}
+
+/* LAYOUT */
+#app{width:100vw;height:100vh;overflow:hidden;background:#000;position:relative}
+#scene{width:100%;height:100%;position:relative;will-change:transform}
+.screen{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center}
+.screen.active{display:flex}
+
+/* CLOCK */
+#clock-inner{display:flex;flex-direction:column;align-items:center;gap:20px;
+  filter:drop-shadow(0 0 55px rgba(232,160,48,.17))}
+#flip-row{display:flex;align-items:center;gap:10px}
+.fp{display:flex;gap:4px}
+#sec-grp{display:flex;align-items:center;gap:10px}
+.col{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:22px;width:16px;height:112px;padding-bottom:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--digit);opacity:.44}
+#clock-info{display:flex;align-items:center;gap:16px}
+#ampm{font-family:'DM Mono',monospace;font-size:14px;letter-spacing:2px;font-weight:500;
+  color:var(--digit);opacity:.75;min-width:26px}
+#date-txt{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:2.5px;
+  text-transform:uppercase;color:var(--text)}
+
+/* FLIP CARD */
+.fc{position:relative;width:80px;height:112px;border-radius:7px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(255,255,255,.04),0 8px 30px rgba(0,0,0,.92),0 2px 6px rgba(0,0,0,.8)}
+.fc-h{position:absolute;width:100%;height:56px;overflow:hidden}
+.fc-t{top:0}.fc-b{top:56px}
+.fc-h span{position:absolute;left:0;width:80px;height:112px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue','Impact',sans-serif;font-size:90px;color:var(--digit);line-height:1;
+  text-shadow:0 0 28px var(--glow),0 0 8px var(--glow2)}
+.fc-t span{top:0}
+.fc-b span{top:-56px}
+.fc-s.fc-t{z-index:2;background:linear-gradient(180deg,var(--ct1),var(--ct2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.fc-s.fc-b{z-index:2;background:linear-gradient(180deg,var(--cb1),var(--cb2))}
+.fc-s.fc-b::after{content:'';position:absolute;top:0;left:0;right:0;height:10px;
+  background:linear-gradient(180deg,rgba(0,0,0,.4),transparent);pointer-events:none;z-index:3}
+.fc-div{position:absolute;top:50%;left:0;right:0;height:1px;
+  background:rgba(0,0,0,.95);transform:translateY(-.5px);z-index:20}
+.fc-div::before{content:'';position:absolute;bottom:1px;left:0;right:0;height:1px;
+  background:rgba(255,255,255,.09)}
+.fc-flip{z-index:15;background:linear-gradient(180deg,var(--ct1),var(--ct2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transform-origin:50% 100%;
+  -webkit-backface-visibility:hidden;backface-visibility:hidden;
+  animation:fcf .30s ease-in forwards}
+@keyframes fcf{0%{transform:perspective(500px) rotateX(0deg)}
+               100%{transform:perspective(500px) rotateX(-90deg)}}
+
+/* TIMER */
+#timer{flex-direction:row!important;gap:36px;padding:12px 40px}
+#timer-left{display:flex;align-items:center;justify-content:center}
+#ring-wrap{position:relative;width:196px;height:196px;flex-shrink:0}
+#ring-svg{width:100%;height:100%}
+.rbg{stroke:rgba(255,255,255,.07);stroke-width:5;fill:none}
+#rarc{stroke:var(--digit);stroke-width:5;stroke-linecap:round;fill:none;
+  stroke-dasharray:534;stroke-dashoffset:0;transform-box:fill-box;
+  transform-origin:center;transform:rotate(-90deg);
+  transition:stroke-dashoffset .5s ease;filter:drop-shadow(0 0 8px var(--ring))}
+#tdisplay{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px}
+#ttime{font-family:'Bebas Neue','Impact',sans-serif;font-size:54px;
+  color:var(--digit);text-shadow:0 0 22px var(--glow);line-height:1}
+#tlabel{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--text)}
+#timer-right{display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:190px}
+#ttitle{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:4px;
+  text-transform:uppercase;color:var(--text)}
+#presets{display:flex;flex-wrap:wrap;gap:6px}
+.pre{padding:5px 11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+  border-radius:6px;color:rgba(255,255,255,.45);font-family:'DM Mono',monospace;
+  font-size:12px;transition:all .2s}
+.pre.on{background:var(--btn);border-color:var(--digit);color:var(--digit)}
+#cinp{display:none;align-items:center;gap:8px}
+#cmin{width:68px;padding:5px 8px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.12);border-radius:6px;color:var(--digit);
+  font-family:'DM Mono',monospace;font-size:18px;text-align:center;outline:none;
+  -moz-appearance:textfield}
+#cmin::-webkit-outer-spin-button,#cmin::-webkit-inner-spin-button{-webkit-appearance:none}
+#cset{padding:5px 14px;background:var(--btn);border:1px solid var(--digit);
+  border-radius:6px;color:var(--digit);font-family:'DM Mono',monospace;font-size:12px}
+#tctrls{display:flex;align-items:center;gap:12px}
+#bstart{width:52px;height:52px;border-radius:50%;background:var(--btn);
+  border:1.5px solid var(--digit);color:var(--digit);font-size:20px;
+  display:flex;align-items:center;justify-content:center;transition:all .2s}
+#bstart:active{background:rgba(255,255,255,.22)}
+#breset{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.35);font-size:15px;
+  display:flex;align-items:center;justify-content:center;transition:all .2s}
+#breset:active{background:rgba(255,255,255,.12)}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* SETTINGS */
+#settings{padding:0 28px;align-items:flex-start!important;overflow-y:auto}
+#sinner{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:2px;
+  width:min(720px,100%);padding:8px 0}
+.stitle{grid-column:1/-1;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:4px;
+  text-transform:uppercase;color:var(--digit);padding-bottom:10px;
+  border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:4px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:6px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.srow.full{grid-column:1/-1}
+.slabel{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text);white-space:nowrap}
+.segc{display:flex;gap:2px;background:rgba(255,255,255,.04);border-radius:8px;padding:3px}
+.seg{padding:4px 12px;background:none;border:none;border-radius:6px;
+  color:rgba(255,255,255,.28);font-family:'DM Mono',monospace;font-size:11px;transition:all .2s}
+.seg.on{background:rgba(255,255,255,.13);color:var(--digit)}
+#themes{display:flex;gap:5px;flex-wrap:wrap}
+.tbtn{padding:5px 11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:6px;color:rgba(255,255,255,.32);font-family:'DM Mono',monospace;
+  font-size:11px;transition:all .2s}
+.tbtn.on{background:var(--btn);border-color:var(--digit);color:var(--digit)}
+#dimrange{display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;
+  font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--text)}
+.snum{width:44px;padding:4px 6px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.1);border-radius:6px;color:var(--digit);
+  font-family:'DM Mono',monospace;font-size:14px;text-align:center;outline:none;
+  -moz-appearance:textfield}
+.snum::-webkit-outer-spin-button,.snum::-webkit-inner-spin-button{-webkit-appearance:none}
+
+/* NAVIGATION */
+#nav{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+  display:flex;gap:2px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:5px 10px;
+  opacity:.12;transition:opacity .3s;z-index:10}
+.nbtn{background:none;border:none;font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.38);
+  padding:4px 10px;border-radius:14px;transition:all .2s}
+.nbtn.on{background:rgba(255,255,255,.1);color:var(--digit)}
+
+/* VEIL */
+#veil{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);
+  pointer-events:none;z-index:80}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+
+    <!-- CLOCK -->
+    <div id="clock" class="screen active">
+      <div id="clock-inner">
+        <div id="flip-row">
+          <div class="fp"><div id="h0"></div><div id="h1"></div></div>
+          <div class="col"><span class="dot"></span><span class="dot"></span></div>
+          <div class="fp"><div id="m0"></div><div id="m1"></div></div>
+          <div id="sec-grp">
+            <div class="col"><span class="dot"></span><span class="dot"></span></div>
+            <div class="fp"><div id="s0"></div><div id="s1"></div></div>
+          </div>
+        </div>
+        <div id="clock-info">
+          <span id="ampm"></span>
+          <span id="date-txt"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMER -->
+    <div id="timer" class="screen">
+      <div id="timer-left">
+        <div id="ring-wrap">
+          <svg id="ring-svg" viewBox="0 0 200 200">
+            <circle class="rbg" cx="100" cy="100" r="85"/>
+            <circle id="rarc"   cx="100" cy="100" r="85"/>
+          </svg>
+          <div id="tdisplay">
+            <div id="ttime">25:00</div>
+            <div id="tlabel">ready</div>
+          </div>
+        </div>
+      </div>
+      <div id="timer-right">
+        <div id="ttitle">Study Timer</div>
+        <div id="presets">
+          <button class="pre" data-m="5">5m</button>
+          <button class="pre" data-m="10">10m</button>
+          <button class="pre on" data-m="25">25m</button>
+          <button class="pre" data-m="50">50m</button>
+          <button id="bcustom" class="pre">&#9998;</button>
+        </div>
+        <div id="cinp">
+          <input type="number" id="cmin" min="1" max="999" value="25" inputmode="numeric">
+          <button id="cset">Set</button>
+        </div>
+        <div id="tctrls">
+          <button id="bstart">&#9654;</button>
+          <button id="breset">&#8635;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settings" class="screen">
+      <div id="sinner">
+        <div class="stitle">Settings</div>
+        <div class="srow">
+          <span class="slabel">Time Format</span>
+          <div class="segc" id="sc-fmt">
+            <button class="seg" data-v="1">24H</button>
+            <button class="seg" data-v="0">12H</button>
+          </div>
+        </div>
+        <div class="srow">
+          <span class="slabel">Seconds</span>
+          <div class="segc" id="sc-secs">
+            <button class="seg" data-v="1">On</button>
+            <button class="seg" data-v="0">Off</button>
+          </div>
+        </div>
+        <div class="srow full">
+          <span class="slabel">Theme</span>
+          <div id="themes">
+            <button class="tbtn" data-t="amber">Amber</button>
+            <button class="tbtn" data-t="white">White</button>
+            <button class="tbtn" data-t="green">Green</button>
+            <button class="tbtn" data-t="teal">Teal</button>
+          </div>
+        </div>
+        <div class="srow">
+          <span class="slabel">Auto Dim</span>
+          <div class="segc" id="sc-dim">
+            <button class="seg" data-v="1">On</button>
+            <button class="seg" data-v="0">Off</button>
+          </div>
+        </div>
+        <div class="srow" id="dim-hr">
+          <span class="slabel">Dim Hours</span>
+          <div id="dimrange">
+            From
+            <input type="number" id="dstart" class="snum" min="0" max="23">
+            to
+            <input type="number" id="dend" class="snum" min="0" max="23">
+          </div>
+        </div>
+        <div class="srow">
+          <span class="slabel">Pixel Drift</span>
+          <div class="segc" id="sc-drift">
+            <button class="seg" data-v="1">On</button>
+            <button class="seg" data-v="0">Off</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NAV -->
+    <nav id="nav">
+      <button class="nbtn on" data-go="clock">Clock</button>
+      <button class="nbtn"    data-go="timer">Timer</button>
+      <button class="nbtn"    data-go="settings">Settings</button>
+    </nav>
+
+  </div>
+</div>
+<div id="veil"></div>
+
+<script>
+'use strict';
+const $   = id => document.getElementById(id);
+const zel = (t,c) => { const e=document.createElement(t); if(c)e.className=c; return e; };
+const z2  = n => String(n).padStart(2,'0');
+const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* ── THEMES ── */
+const TH = {
+  amber:{ digit:'#E8A030',glow:'rgba(232,160,48,.50)',glow2:'rgba(232,160,48,.30)',
+          text:'rgba(232,160,48,.28)',ct1:'#242220',ct2:'#1C1A17',cb1:'#1A1815',cb2:'#0E0D0A',
+          ring:'rgba(232,160,48,.28)',btn:'rgba(232,160,48,.14)' },
+  white:{ digit:'#C8C8C4',glow:'rgba(200,200,196,.40)',glow2:'rgba(200,200,196,.25)',
+          text:'rgba(200,200,196,.25)',ct1:'#222222',ct2:'#1A1A1A',cb1:'#181818',cb2:'#0C0C0C',
+          ring:'rgba(200,200,196,.25)',btn:'rgba(200,200,196,.10)' },
+  green:{ digit:'#3DBF6A',glow:'rgba(61,191,106,.50)',glow2:'rgba(61,191,106,.30)',
+          text:'rgba(61,191,106,.28)',ct1:'#1A2118',ct2:'#141C12',cb1:'#121A10',cb2:'#0A100A',
+          ring:'rgba(61,191,106,.28)',btn:'rgba(61,191,106,.12)' },
+  teal: { digit:'#2ABFBF',glow:'rgba(42,191,191,.50)',glow2:'rgba(42,191,191,.30)',
+          text:'rgba(42,191,191,.28)',ct1:'#182020',ct2:'#121A1A',cb1:'#101818',cb2:'#081010',
+          ring:'rgba(42,191,191,.28)',btn:'rgba(42,191,191,.12)' },
+};
+function applyTheme(n) {
+  const t=TH[n]||TH.amber, r=document.documentElement.style;
+  r.setProperty('--digit',t.digit); r.setProperty('--glow', t.glow);
+  r.setProperty('--glow2',t.glow2); r.setProperty('--text', t.text);
+  r.setProperty('--ct1',  t.ct1);   r.setProperty('--ct2',  t.ct2);
+  r.setProperty('--cb1',  t.cb1);   r.setProperty('--cb2',  t.cb2);
+  r.setProperty('--ring', t.ring);  r.setProperty('--btn',  t.btn);
+}
+
+/* ── STATE ── */
+const D={fmt24:1,showSecs:1,theme:'amber',autoDim:1,dimStart:22,dimEnd:7,drift:1};
+let S; try{S={...D,...JSON.parse(localStorage.getItem('dc')||'{}')};}catch(_){S={...D};}
+function save(){try{localStorage.setItem('dc',JSON.stringify(S));}catch(_){}}
+
+/* ── FLIP CARD ── */
+function makeFlip(container) {
+  let cur=null,t1=0,t2=0;
+  const fc=zel('div','fc'), top=zel('div','fc-h fc-t fc-s'), ts=zel('span'),
+        bot=zel('div','fc-h fc-b fc-s'), bs=zel('span'), div=zel('div','fc-div');
+  top.appendChild(ts); bot.appendChild(bs); fc.append(top,bot,div);
+  container.appendChild(fc);
+  return function upd(digit) {
+    if(cur===null){ts.textContent=bs.textContent=digit;cur=digit;return;}
+    if(digit===cur)return;
+    const prev=cur; cur=digit;
+    clearTimeout(t1); clearTimeout(t2);
+    ts.textContent=digit;
+    const ov=zel('div','fc-h fc-t fc-flip'), os=zel('span');
+    os.textContent=prev; ov.appendChild(os); fc.appendChild(ov);
+    t1=setTimeout(()=>{bs.textContent=digit;},150);
+    t2=setTimeout(()=>{ov.remove();},390);
+  };
+}
+const upd={};
+['h0','h1','m0','m1','s0','s1'].forEach(id=>{upd[id]=makeFlip($(id));});
+
+/* ── CLOCK ── */
+function tick() {
+  const now=new Date(); let H=now.getHours();
+  const M=now.getMinutes(),Sc=now.getSeconds(); let ampm='';
+  if(!S.fmt24){ampm=H>=12?'PM':'AM';H=H%12||12;}
+  const hs=z2(H),ms=z2(M),ss=z2(Sc);
+  upd.h0(+hs[0]);upd.h1(+hs[1]);upd.m0(+ms[0]);upd.m1(+ms[1]);upd.s0(+ss[0]);upd.s1(+ss[1]);
+  $('ampm').textContent=ampm;
+  $('date-txt').textContent=DAYS[now.getDay()]+'  \u00b7  '+MONTHS[now.getMonth()]+' '+now.getDate()+',  '+now.getFullYear();
+}
+
+/* ── DIM & DRIFT ── */
+let manDim=false,autoDimmed=false,navFade=null;
+const scene=$('scene'),veil=$('veil'),nav=$('nav');
+function checkDim(){
+  if(!S.autoDim){autoDimmed=false;applyDim();return;}
+  const h=new Date().getHours(),ds=S.dimStart,de=S.dimEnd;
+  autoDimmed=ds>de?(h>=ds||h<de):(h>=ds&&h<de); applyDim();
+}
+function applyDim(){veil.style.display=(autoDimmed||manDim)?'block':'none';}
+function toggleDim(){manDim=!manDim;applyDim();}
+function applyDrift(instant){
+  const x=S.drift?Math.round(Math.random()*28-14):0;
+  const y=S.drift?Math.round(Math.random()*14-7):0;
+  if(instant)scene.style.transition='none';
+  scene.style.transform='translate('+x+'px,'+y+'px)';
+  if(instant)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    scene.style.transition='transform 3s cubic-bezier(.25,.46,.45,.94)';
+  }));
+}
+applyDrift(true);
+setInterval(()=>applyDrift(false),3*60*1000);
+$('clock-inner').addEventListener('click',toggleDim);
+nav.addEventListener('touchstart',()=>{
+  nav.style.opacity='1'; clearTimeout(navFade);
+  navFade=setTimeout(()=>{nav.style.opacity='0.12';},3000);
+},{passive:true});
+
+/* ── NAVIGATION ── */
+let curScreen='clock';
+function navigate(to){
+  $(curScreen).classList.remove('active');
+  $(to).classList.add('active');
+  document.querySelectorAll('.nbtn').forEach(b=>b.classList.toggle('on',b.dataset.go===to));
+  curScreen=to;
+}
+document.querySelectorAll('.nbtn').forEach(btn=>{
+  btn.addEventListener('click',e=>{e.stopPropagation();navigate(btn.dataset.go);});
+});
+
+/* ── TIMER ── */
+const CIRC=2*Math.PI*85;
+let tmrTotal=25*60,tmrRemain=25*60,tmrStatus='idle',tmrIntvl=null;
+function setDur(m){clearInterval(tmrIntvl);tmrIntvl=null;tmrTotal=m*60;tmrRemain=tmrTotal;tmrStatus='idle';updateTmr();}
+function startTmr(){
+  if(tmrStatus==='running')return;
+  if(tmrStatus==='done'){tmrRemain=tmrTotal;tmrStatus='idle';}
+  clearInterval(tmrIntvl); tmrStatus='running'; tmrIntvl=setInterval(tickTmr,1000); updateTmr();
+}
+function pauseTmr(){clearInterval(tmrIntvl);tmrIntvl=null;if(tmrStatus==='running')tmrStatus='paused';updateTmr();}
+function resetTmr(){clearInterval(tmrIntvl);tmrIntvl=null;tmrRemain=tmrTotal;tmrStatus='idle';updateTmr();}
+function tickTmr(){
+  tmrRemain--;
+  if(tmrRemain<=0){tmrRemain=0;tmrStatus='done';clearInterval(tmrIntvl);tmrIntvl=null;
+    if(navigator.vibrate)navigator.vibrate([400,100,400,100,400]);}
+  updateTmr();
+}
+function updateTmr(){
+  const m=Math.floor(tmrRemain/60),s=tmrRemain%60;
+  $('ttime').textContent=z2(m)+':'+z2(s);
+  $('rarc').style.strokeDashoffset=CIRC*(1-(tmrTotal>0?tmrRemain/tmrTotal:0));
+  $('tlabel').textContent={idle:'ready',running:'running',paused:'paused',done:'done \u2713'}[tmrStatus]||'';
+  $('bstart').innerHTML=tmrStatus==='running'?'&#9646;&#9646;':'&#9654;';
+  $('ttime').style.animation=tmrStatus==='done'?'flash 1s ease infinite':'';
+}
+document.querySelectorAll('.pre[data-m]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.pre').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on'); setDur(+btn.dataset.m);
+  });
+});
+$('bcustom').addEventListener('click',()=>{const c=$('cinp');c.style.display=c.style.display==='none'?'flex':'none';});
+$('cset').addEventListener('click',()=>{
+  const v=+$('cmin').value;
+  if(v>=1&&v<=999){document.querySelectorAll('.pre').forEach(b=>b.classList.remove('on'));
+    $('bcustom').classList.add('on');setDur(v);$('cinp').style.display='none';}
+});
+$('bstart').addEventListener('click',()=>{if(tmrStatus==='running')pauseTmr();else startTmr();});
+$('breset').addEventListener('click',resetTmr);
+
+/* ── SETTINGS ── */
+function mkSeg(id,curVal,onChange){
+  document.querySelectorAll('#'+id+' .seg').forEach(b=>{
+    b.classList.toggle('on',+b.dataset.v===(curVal?1:0));
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('#'+id+' .seg').forEach(s=>s.classList.remove('on'));
+      b.classList.add('on'); onChange(+b.dataset.v);
+    });
+  });
+}
+mkSeg('sc-fmt', S.fmt24,   v=>{S.fmt24=v;save();});
+mkSeg('sc-secs',S.showSecs,v=>{S.showSecs=v;$('sec-grp').style.display=v?'flex':'none';save();});
+mkSeg('sc-dim', S.autoDim, v=>{S.autoDim=v;$('dim-hr').style.display=v?'':'none';checkDim();save();});
+mkSeg('sc-drift',S.drift,  v=>{S.drift=v;if(!v)scene.style.transform='translate(0,0)';save();});
+document.querySelectorAll('.tbtn').forEach(btn=>{
+  btn.classList.toggle('on',btn.dataset.t===S.theme);
+  btn.addEventListener('click',()=>{
+    S.theme=btn.dataset.t; applyTheme(S.theme);
+    document.querySelectorAll('.tbtn').forEach(b=>b.classList.toggle('on',b.dataset.t===S.theme));
+    save();
+  });
+});
+$('dstart').value=S.dimStart; $('dend').value=S.dimEnd;
+$('dstart').addEventListener('change',()=>{S.dimStart=+$('dstart').value;save();checkDim();});
+$('dend').addEventListener('change',()=>{S.dimEnd=+$('dend').value;save();checkDim();});
+$('dim-hr').style.display  =S.autoDim  ?'':'none';
+$('sec-grp').style.display =S.showSecs ?'flex':'none';
+
+/* ── WAKE LOCK ── */
+async function wl(){try{if('wakeLock'in navigator)await navigator.wakeLock.request('screen');}catch(_){}}
+wl();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wl();});
+
+/* ── INIT ── */
+applyTheme(S.theme);
+tick(); setInterval(tick,1000);
+checkDim(); setInterval(checkDim,30000);
+updateTmr();
+</script>
+</body>
+</html>
